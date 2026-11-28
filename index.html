@@ -1,0 +1,30 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QVCJ® Lab & Field</title>
+<link rel="stylesheet" href="assets/vendor/tailwind.css">
+<style>.hidden{display:none}.dark body{background:#0f172a;color:#f1f5f9}body{font-family:system-ui,sans-serif}form{display:grid;gap:.5rem}input,select,textarea,button{padding:.4rem;border:1px solid #888;border-radius:6px}td,th{border:1px solid #888;padding:2px 6px}</style>
+<script>if(localStorage.theme==='dark')document.documentElement.classList.add('dark')</script>
+</head>
+<body>
+<header style="display:flex;gap:.5rem;align-items:center;padding:.6rem;border-bottom:1px solid #888;flex-wrap:wrap">
+  <b>QVCJ® Lab & Field</b>
+  <nav id="tabs" style="display:flex;gap:.25rem;flex-wrap:wrap"></nav>
+  <button id="theme" style="margin-left:auto">🌓</button>
+</header>
+<main style="padding:1rem;max-width:64rem;margin:auto">
+  <section id="collecte" class="tab"></section>
+  <section id="atelier" class="tab hidden"></section>
+  <section id="analytics" class="tab hidden"></section>
+  <section id="rapports" class="tab hidden"></section>
+  <section id="rgpd" class="tab hidden"></section>
+</main>
+<script src="assets/vendor/lz-string.min.js"></script>
+<script src="assets/vendor/qrcode.min.js"></script>
+<script src="assets/vendor/html5-qrcode.min.js"></script>
+<script src="assets/vendor/chart.umd.min.js"></script>
+<script src="assets/vendor/papaparse.min.js"></script>
+<script src="assets/vendor/xlsx.full.min.js"></script>
+<script src="assets/vendor/jspdf.umd.min.js"></script>
+<script src="js/stats-engine.js"></script>
+<script src="js/app.js"></script>
+</body></html>
