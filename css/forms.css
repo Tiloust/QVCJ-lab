@@ -1,0 +1,8 @@
+.qcard{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:.8rem;margin:.7rem 0}
+.qcard .row{align-items:center;margin:.3rem 0}
+.qcard input[data-f=label]{flex:1;min-width:160px}
+.qcard textarea{width:100%;box-sizing:border-box}
+#formulaires .panel input:not([type=checkbox]),#formulaires .panel select{box-sizing:border-box}
+#formulaires button{border-radius:10px;padding:.45rem .8rem}
+#formulaires .chart{max-width:520px}
+.qcard ul{margin:.4rem 0;padding-left:1.2rem}
