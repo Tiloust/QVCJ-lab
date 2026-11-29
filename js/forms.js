@@ -2,16 +2,34 @@
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split(String.fromCharCode(39)).join('&#39;');
 const LS='qvcjForms';
+const NTFY='https://ntfy.sh/';
 const PAL=['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#64748b'];
 const TYPES={scale:'Échelle 1 à 10',choice:'Choix unique',multi:'Cases à cocher',text:'Réponse courte',long:'Réponse longue',yesno:'Oui / Non'};
 const NL=String.fromCharCode(10);
 const loadF=()=>{try{return JSON.parse(localStorage[LS]||'[]');}catch(e){return [];}};
-let forms=loadF(),cur=null,charts=[];
+let forms=loadF(),cur=null,charts=[],es=null,lastStatus='',dtm=null;
+let seen=new Set();try{seen=new Set(JSON.parse(localStorage.qvcjSeen||'[]'));}catch(e){}
+const saveSeen=()=>{localStorage.qvcjSeen=JSON.stringify([...seen].slice(-3000));};
 const saveF=()=>{localStorage[LS]=JSON.stringify(forms);};
 const uid=()=>Math.random().toString(36).slice(2,8);
 const baseCfg=()=>{try{return JSON.parse(localStorage.qvcjCfg||'{}');}catch(e){return {};}};
 const isList=q=>q.type==='choice'||q.type==='multi';
 const isText=q=>q.type==='text'||q.type==='long';
+
+const b64u=u8=>btoa(String.fromCharCode.apply(null,Array.from(u8))).split('+').join('-').split('/').join('_').split('=').join('');
+const unb64u=s=>{s=s.split('-').join('+').split('_').join('/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0));};
+const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+const aesKey=(k,u)=>crypto.subtle.importKey('raw',unb64u(k),'AES-GCM',false,[u]);
+async function enc(obj,k){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aesKey(k,'encrypt'),new TextEncoder().encode(JSON.stringify(obj))));
+ const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);return b64u(all);
+}
+async function dec(s,k){
+ const all=unb64u(s);
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:all.slice(0,12)},await aesKey(k,'decrypt'),all.slice(12));
+ return JSON.parse(new TextDecoder().decode(pt));
+}
 
 function tally(q,all){
  const vals=all.map(r=>r[q.key]).filter(v=>v!=null&&v!=='');
@@ -45,7 +63,10 @@ function template(){
 
 function studentForm(){
  let F=null;
- try{F=JSON.parse(LZString.decompressFromEncodedURIComponent(location.hash.slice(3).split('&')[0]));}catch(e){}
+ const parts=location.hash.slice(1).split('&');
+ try{F=JSON.parse(LZString.decompressFromEncodedURIComponent(parts[0].slice(2)));}catch(e){}
+ const rp=parts.filter(p=>p.indexOf('r=')===0)[0];
+ const relay=rp?rp.slice(2).split('.'):null;
  const root=document.getElementById('collecte');
  document.body.classList.add('kiosk');
  if(!F||!F.def){root.innerHTML='<p>Lien de formulaire invalide.</p>';return;}
@@ -91,15 +112,25 @@ function studentForm(){
   });
   if(bad){err.textContent=bad;return;}
   const r=Object.assign({time:d.time,groupe:d.groupe,session:d.session,codeRaw:code,consent:true,ts:new Date().toISOString(),durationSec:Math.round((Date.now()-t0)/1000),formId:F.id,formTitle:F.title},ans);
+  $('#ssend').disabled=true;$('#ssend').textContent='Envoi...';
   let ok=false;
-  if(/^https?:/.test(location.protocol)){
+  if(relay&&relay.length===2&&window.crypto&&crypto.subtle){
+   try{
+    const body=await enc(r,relay[1]);
+    if(body.length<3900){
+     const c=new AbortController();const to=setTimeout(()=>c.abort(),8000);
+     const x=await fetch(NTFY+relay[0],{method:'POST',body,signal:c.signal});clearTimeout(to);ok=x.ok;
+    }
+   }catch(e){ok=false;}
+  }
+  if(!ok&&/^https?:/.test(location.protocol)){
    try{const c=new AbortController();const to=setTimeout(()=>c.abort(),3000);
     const x=await fetch('/api/submit',{method:'POST',body:JSON.stringify(r),signal:c.signal});clearTimeout(to);
     const j=await x.json();ok=x.ok&&j.ok===true;}catch(e){ok=false;}
   }
   const payload=LZString.compressToEncodedURIComponent(JSON.stringify(r));
   $('#ssend').style.display='none';
-  $('#sres').innerHTML=(ok?`<div class='ok'>✅</div><h2>Merci !</h2><p>Tes réponses sont enregistrées.</p>`:`<h2>Montre ton écran à l'intervenant 📱</h2><p><b>Ne ferme pas la page avant le scan.</b></p><div id='qrfin' class='qrbox'></div><p class='muted'>${payload.length} caractères</p>`)+(d.code?`<p>Ton code : <b class='code'>${esc(code)}</b></p>`:'');
+  $('#sres').innerHTML=(ok?`<div class='ok'>✅</div><h2>Merci !</h2><p>Tes réponses sont enregistrées.</p>`:`<h2>Envoi impossible : montre ton écran à l'intervenant 📱</h2><p><b>Ne ferme pas la page avant le scan.</b></p><div id='qrfin' class='qrbox'></div><p class='muted'>${payload.length} caractères</p>`)+(d.code?`<p>Ton code : <b class='code'>${esc(code)}</b></p>`:'');
   if(!ok){try{new QRCode($('#qrfin'),{text:payload,width:300,height:300,correctLevel:QRCode.CorrectLevel.L});}catch(e){$('#qrfin').textContent='Réponses trop longues pour un QR code : raccourcis les textes.';}}
   window.scrollTo(0,document.body.scrollHeight);
  };
@@ -113,6 +144,38 @@ const btn=document.createElement('button');btn.textContent='Formulaires';tabsEl.
 btn.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.add('hidden'));sec.classList.remove('hidden');tabsEl.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===btn));refresh();};
 tabsEl.querySelectorAll('button').forEach(b=>{if(b!==btn)b.addEventListener('click',()=>btn.classList.remove('on'));});
 sec.innerHTML=`<h2>Formulaires</h2><div class='panel'><div class='row'><label>Mes formulaires<select id='fsel'></select></label></div><div class='row' style='margin-top:.5rem'><button id='fnew'>+ Nouveau</button><button id='ftpl'>+ Modèle QVCJ</button><button id='fdel'>Supprimer</button></div></div><div id='fedit' class='panel'></div><div id='fshare' class='panel'></div><div id='fres' class='panel'></div>`;
+
+function setStatus(t){lastStatus=t;const el=$('#rstat',sec);if(el&&!(cur&&cur.closed))el.textContent=t;}
+function stopRelay(){if(es){es.close();es=null;}}
+const scheduleDraw=()=>{clearTimeout(dtm);dtm=setTimeout(drawResults,500);};
+async function ingest(m){
+ if(!m||m.event!=='message'||!cur||!cur.relay||cur.closed||seen.has(m.id))return false;
+ try{
+  const r=await dec(m.message,cur.relay.key);
+  if(r.formId!==cur.id)return false;
+  if(r.codeRaw){r.codeHash=await sha256(r.codeRaw);delete r.codeRaw;}
+  await dbAdd(r);seen.add(m.id);saveSeen();return true;
+ }catch(e){return false;}
+}
+async function pollRelay(){
+ if(!cur||!cur.relay)return false;
+ let n=0;
+ try{
+  const x=await fetch(NTFY+cur.relay.topic+'/json?poll=1&since=all');const t=await x.text();
+  for(const line of t.split(NL)){if(!line.trim())continue;try{if(await ingest(JSON.parse(line)))n++;}catch(e){}}
+ }catch(e){}
+ return n>0;
+}
+function startRelay(){
+ stopRelay();setStatus('');
+ if(!cur||!cur.relay||cur.closed)return;
+ try{
+  es=new EventSource(NTFY+cur.relay.topic+'/sse?since=all');
+  es.onopen=()=>setStatus('● Réception automatique active');
+  es.onerror=()=>setStatus('○ Reconnexion... (vérifie internet)');
+  es.onmessage=async ev=>{try{if(await ingest(JSON.parse(ev.data)))scheduleDraw();}catch(e){}};
+ }catch(e){}
+}
 
 function qHtml(q,i){
  return `<div class='qcard' data-i='${i}'><div class='row'><b>${i+1}.</b><input data-f='label' value='${esc(q.label)}' placeholder='Question'><select data-f='type'>${Object.entries(TYPES).map(([k,l])=>`<option value='${k}' ${q.type===k?'selected':''}>${l}</option>`).join('')}</select></div>${isList(q)?`<textarea data-f='options' rows='3' placeholder='Une option par ligne'>${esc((q.options||[]).join(NL))}</textarea>`:''}<div class='row'><label class='chk'><input type='checkbox' data-f='required' ${q.required?'checked':''}><span>Obligatoire</span></label><button data-up='${i}'>↑</button><button data-dn='${i}'>↓</button><button data-rm='${i}'>🗑</button></div></div>`;
@@ -134,13 +197,16 @@ function drawEdit(){
 async function drawShare(){
  const box=$('#fshare',sec);if(!cur){box.innerHTML='';return;}
  const z=LZString.compressToEncodedURIComponent(JSON.stringify({id:cur.id,title:cur.title,def:cur.def}));
+ const suffix=cur.relay?'&r='+cur.relay.topic+'.'+cur.relay.key:'';
  let info=null;try{info=await (await fetch('/api/info')).json();}catch(e){}
  const bc=baseCfg();
  const base=bc.base||((/^https?:/.test(location.protocol)&&!(info&&info.url))?location.href:'');
- const A=info&&info.url?info.url.split('#')[0]+'#f='+z:'';
- const B=base?base.split('#')[0]+'#f='+z:'';
- box.innerHTML=`<h3>Partager le formulaire</h3><p class='muted'>Lien de ${z.length} caractères${z.length>1800?' (long : réduis le nombre de questions pour que le QR code reste lisible)':''}. Chaque modification change le lien.</p><div class='cols'><div><h4>Wi-Fi local</h4>${A?`<div id='qa' class='qrbox'></div>`:`<p class='muted'>Serveur local non lancé.</p>`}</div><div><h4>En ligne (GitHub Pages)</h4><label>Adresse publique<input id='fbase' value='${esc(bc.base||'')}' placeholder='https://tiloust.github.io/QVCJ-lab/'></label>${B?`<div id='qb' class='qrbox'></div><p><button id='fcopy'>Copier le lien</button></p>`:`<p class='muted'>Renseigne l'adresse publique pour obtenir le QR code.</p>`}</div></div>`;
- const sz=z.length>800?320:220;
+ const A=info&&info.url?info.url.split('#')[0]+'#f='+z+suffix:'';
+ const B=base?base.split('#')[0]+'#f='+z+suffix:'';
+ box.innerHTML=`<h3>Partager le formulaire</h3>
+ <label class='chk'><input type='checkbox' id='frelay' ${cur.relay?'checked':''}><span><b>Réception automatique</b> : les réponses arrivent toutes seules ici, sans scanner. Elles passent chiffrées (AES-GCM, clé dans le lien) par le service public ntfy.sh, qui ne voit que du texte illisible, l'heure d'envoi et l'adresse IP de l'élève. Internet nécessaire côté élèves et côté intervenant. Mentionne ce relais dans la notice d'information.</span></label>
+ <p class='muted'>Lien de ${z.length+suffix.length} caractères${z.length+suffix.length>1800?' (long : réduis le nombre de questions pour que le QR code reste lisible)':''}. Chaque modification de questions change le lien.</p><div class='cols'><div><h4>Wi-Fi local</h4>${A?`<div id='qa' class='qrbox'></div>`:`<p class='muted'>Serveur local non lancé.</p>`}</div><div><h4>En ligne (GitHub Pages)</h4><label>Adresse publique<input id='fbase' value='${esc(bc.base||'')}' placeholder='https://tiloust.github.io/QVCJ-lab/'></label>${B?`<div id='qb' class='qrbox'></div><p><button id='fcopy'>Copier le lien</button></p>`:`<p class='muted'>Renseigne l'adresse publique pour obtenir le QR code.</p>`}</div></div>`;
+ const sz=(z.length+suffix.length)>800?320:220;
  try{if(A)new QRCode($('#qa',box),{text:A,width:sz,height:sz,correctLevel:QRCode.CorrectLevel.L});if(B)new QRCode($('#qb',box),{text:B,width:sz,height:sz,correctLevel:QRCode.CorrectLevel.L});}catch(e){box.insertAdjacentHTML('beforeend',`<p class='err'>Formulaire trop long pour un QR code : réduis les questions.</p>`);}
  const fb=$('#fbase',box);
  fb.onchange=()=>{const c=baseCfg();c.base=fb.value.trim();localStorage.qvcjCfg=JSON.stringify(c);drawShare();};
@@ -150,7 +216,8 @@ async function drawResults(){
  const box=$('#fres',sec);charts.forEach(c=>c.destroy());charts=[];
  if(!cur){box.innerHTML='';return;}
  const all=(await dbAll()).filter(r=>r.formId===cur.id);
- let h=`<h3>Résultats (${all.length} réponse${all.length>1?'s':''})</h3><div class='row'><button id='rref'>↻ Actualiser</button><button id='rscan'>📷 Scanner des téléphones</button><button id='rcsv'>CSV</button><button id='rpdf'>PDF</button></div>`;
+ const closed=!!cur.closed;
+ let h=`<h3>Résultats (${all.length} réponse${all.length>1?'s':''})</h3><p id='rstat' class='muted'>${closed?'Formulaire clôturé : réception arrêtée.':esc(lastStatus)}</p><div class='row'><button id='rref'>↻ Actualiser</button>${closed?`<button id='rcsv'>CSV</button><button id='rpdf'>PDF</button><button id='ropen'>Rouvrir</button>`:`<button id='rclose'>✔ Clôturer et exporter</button><button id='rscan'>📷 Scanner (secours)</button>`}</div>`;
  if(!all.length){box.innerHTML=h+`<p class='muted'>Aucune réponse pour l'instant.</p>`;return;}
  cur.def.questions.forEach((q,i)=>{
   h+=`<div class='qcard'><b>${i+1}. ${esc(q.label)}</b>`+(isText(q)?`<ul>${all.map(r=>r[q.key]).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<div class='chart'><canvas id='rc${i}'></canvas></div>`)+`</div>`;
@@ -166,7 +233,13 @@ async function sync(){
   localStorage.qvcjSynced=rows.length;return rows.length>n;
  }catch(e){return false;}
 }
-function refresh(){drawSel();drawEdit();drawShare();drawResults();}
+function refresh(){drawSel();drawEdit();drawShare();drawResults();startRelay();}
+
+async function exportCsv(){
+ const qs=cur.def.questions,all=(await dbAll()).filter(r=>r.formId===cur.id);
+ const rows=all.map(r=>{const o={code:(r.codeHash||'').slice(0,8),moment:r.time,seance:r.session,groupe:r.groupe,date:r.ts};qs.forEach(q=>{const v=r[q.key];o[q.label||q.key]=Array.isArray(v)?v.join(' | '):v;});return o;});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Papa.unparse(rows)],{type:'text/csv'}));a.download='reponses_formulaire.csv';a.click();
+}
 
 sec.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
@@ -179,13 +252,16 @@ sec.addEventListener('click',async e=>{
  if(b.dataset.up!==undefined){const i=+b.dataset.up;if(i>0){[qs[i-1],qs[i]]=[qs[i],qs[i-1]];saveF();drawEdit();drawShare();}return;}
  if(b.dataset.dn!==undefined){const i=+b.dataset.dn;if(i<qs.length-1){[qs[i+1],qs[i]]=[qs[i],qs[i+1]];saveF();drawEdit();drawShare();}return;}
  if(b.dataset.rm!==undefined){qs.splice(+b.dataset.rm,1);saveF();drawEdit();drawShare();return;}
- if(b.id==='rref'){await sync();drawResults();return;}
+ if(b.id==='rref'){await pollRelay();await sync();drawResults();return;}
  if(b.id==='rscan'){const t=document.createElement('button');t.dataset.go='interv';document.getElementById('collecte').appendChild(t);document.querySelector('#tabs button').click();t.click();t.remove();return;}
- if(b.id==='rcsv'){
-  const all=(await dbAll()).filter(r=>r.formId===cur.id);
-  const rows=all.map(r=>{const o={code:(r.codeHash||'').slice(0,8),moment:r.time,seance:r.session,groupe:r.groupe,date:r.ts};qs.forEach(q=>{const v=r[q.key];o[q.label||q.key]=Array.isArray(v)?v.join(' | '):v;});return o;});
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Papa.unparse(rows)],{type:'text/csv'}));a.download='reponses_formulaire.csv';a.click();return;
+ if(b.id==='rclose'){
+  if(!confirm(`Clôturer le formulaire ? La réception s'arrête et le CSV et le PDF sont générés.`))return;
+  await pollRelay();await sync();
+  cur.closed=true;saveF();stopRelay();
+  await drawResults();await exportCsv();await pdf();return;
  }
+ if(b.id==='ropen'){cur.closed=false;saveF();startRelay();drawResults();return;}
+ if(b.id==='rcsv'){await exportCsv();return;}
  if(b.id==='rpdf')await pdf();
 });
 sec.addEventListener('input',e=>{
@@ -203,6 +279,14 @@ sec.addEventListener('input',e=>{
 sec.addEventListener('change',e=>{
  if(e.target.id==='fsel'){cur=forms.find(f=>f.id===e.target.value)||null;refresh();return;}
  if(!cur)return;const t=e.target,card=t.closest('.qcard');
+ if(t.id==='frelay'){
+  if(t.checked){
+   if(!(window.crypto&&crypto.subtle)){alert('Chiffrement indisponible dans ce navigateur.');t.checked=false;return;}
+   if(!cur.relay)cur.relay={topic:'qvcj'+rnd(15),key:rnd(32)};
+   saveF();startRelay();
+  }else{cur.relay=null;saveF();stopRelay();}
+  drawShare();drawResults();return;
+ }
  if(card&&t.dataset.f==='type'){const q=cur.def.questions[+card.dataset.i];q.type=t.value;if(isList(q)&&!(q.options||[]).length)q.options=['Option 1','Option 2'];saveF();drawEdit();drawShare();return;}
  if(t.id==='fmt')cur.def.time=t.value;
  if(t.id==='fgr')cur.def.groupe=t.value;
@@ -231,7 +315,8 @@ async function pdf(){
  d.save('resultats_formulaire.pdf');
 }
 
-setInterval(async()=>{if(sec.classList.contains('hidden')||!cur)return;if(await sync())drawResults();},4000);
+setInterval(async()=>{if(sec.classList.contains('hidden')||!cur||cur.closed)return;if(await sync())drawResults();},4000);
 if(forms.length)cur=forms[0];
 drawSel();drawEdit();
+if(cur)startRelay();
 })();
