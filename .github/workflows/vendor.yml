@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/vendor.yml'
+      - 'LANCER_QVCJ_MAC_LINUX.command'
 permissions:
   contents: write
 jobs:
@@ -34,6 +35,6 @@ jobs:
           git add -A
           git update-index --chmod=+x LANCER_QVCJ_MAC_LINUX.command
           if ! git diff --cached --quiet; then
-            git commit -m 'Ajout automatique des librairies et de la demo'
+            git commit -m 'Ajout automatique des librairies, de la demo et droit executable du lanceur Mac'
             git push
           fi

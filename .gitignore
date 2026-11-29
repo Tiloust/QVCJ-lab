@@ -1,3 +1,4 @@
 data/responses.jsonl
 *.enc
 .DS_Store
+tools/
