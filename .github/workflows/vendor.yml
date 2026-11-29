@@ -1,0 +1,39 @@
+name: Telecharger les librairies et generer la demo
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/vendor.yml'
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Telecharger les .min.js
+        run: |
+          mkdir -p assets/vendor data
+          cd assets/vendor
+          B=https://cdn.jsdelivr.net/npm
+          curl -fsSL -o chart.umd.min.js $B/chart.js@4.4.1/dist/chart.umd.min.js
+          curl -fsSL -o xlsx.full.min.js $B/xlsx@0.18.5/dist/xlsx.full.min.js
+          curl -fsSL -o papaparse.min.js $B/papaparse@5.4.1/papaparse.min.js
+          curl -fsSL -o jstat.min.js $B/jstat@1.9.6/dist/jstat.min.js
+          curl -fsSL -o qrcode.min.js $B/qrcodejs@1.0.0/qrcode.min.js
+          curl -fsSL -o html5-qrcode.min.js $B/html5-qrcode@2.3.8/html5-qrcode.min.js
+          curl -fsSL -o jspdf.umd.min.js $B/jspdf@2.5.1/dist/jspdf.umd.min.js
+          curl -fsSL -o lz-string.min.js $B/lz-string@1.5.0/libs/lz-string.min.js
+          ls -la
+      - name: Generer la demo
+        run: python3 gen_demo.py
+      - name: Commit
+        run: |
+          git config user.name 'github-actions'
+          git config user.email 'actions@github.com'
+          git add -A
+          git update-index --chmod=+x LANCER_QVCJ_MAC_LINUX.command
+          if ! git diff --cached --quiet; then
+            git commit -m 'Ajout automatique des librairies et de la demo'
+            git push
+          fi
