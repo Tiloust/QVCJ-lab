@@ -1,0 +1,6 @@
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:50}
+.dlg{background:var(--card);color:var(--fg);padding:1.2rem;border-radius:16px;max-width:44rem;max-height:90vh;overflow:auto;width:92%}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.5rem;margin:.8rem 0}
+.map select,.dlg select{width:100%;box-sizing:border-box}
+#rgpd .panel input{width:100%;box-sizing:border-box}
+#rgpd pre{max-height:320px;overflow:auto;background:var(--bg);padding:.8rem;border-radius:10px}

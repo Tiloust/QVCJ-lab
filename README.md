@@ -1,26 +1,27 @@
 # QVCJ® Lab & Field
 
-Outil gratuit, open-source et 100 % hors-ligne pour l'initiative QVCJ® (Qualité de Vie et Conditions des Jeunes) - méristHemE.
+Outil gratuit, open-source et 100 % hors-ligne pour l'initiative QVCJ® (Qualité de Vie et Conditions des Jeunes) - méristHemE. Les données restent sur l'ordinateur de l'intervenant.
 
-## Utiliser (sans rien installer)
-1. Sur la page GitHub : **Code > Download ZIP**, puis décompressez.
-2. **Windows** : double-clic sur `LANCER_QVCJ_WINDOWS.bat`.
-3. **Mac/Linux** : double-clic sur `LANCER_QVCJ_MAC_LINUX.command` (sinon : clic droit > Ouvrir, ou `chmod +x LANCER_QVCJ_MAC_LINUX.command`).
-4. Sans Python, `index.html` s'ouvre seul (mode autonome : pas de Wi-Fi élèves, mais le mode QR code caméra marche).
+## Trois façons de l'utiliser
+1. **Extension Chrome/Edge/Brave** (la plus simple) : voir `EXTENSION.md`.
+2. **Lanceur** : téléchargez le ZIP, extrayez-le, puis double-cliquez sur `LANCER_QVCJ_WINDOWS.bat` ou `LANCER_QVCJ_MAC_LINUX.command`. Ils détectent le système, vérifient Python et installent une version portable sous Windows si besoin.
+3. **`index.html`** : double-clic, sans serveur (pas de Wi-Fi élèves, mais QR codes et analyses fonctionnent).
 
-Les librairies (`assets/vendor/`) et la démo (`data/demo_conflans_2026.json`) sont ajoutées automatiquement par une GitHub Action (onglet **Actions** > "Telecharger les librairies" > **Run workflow**). Une fois le ZIP téléchargé, tout fonctionne hors-ligne.
+Guide pas à pas : `GUIDE_INTERVENANT.md`.
 
-## Les onglets
-- **Collecte** : questionnaire T0/T1/T2, code anonyme haché, QR code, rappel .ics J+21.
-- **Atelier Live** : carte des 6 domaines, simulateur de charge mentale (4 scénarios), quiz corrigé.
-- **Analytics** : import JSON/CSV/Excel, nettoyage, appariement, tests (Student apparié, Wilcoxon, Welch, Mann-Whitney, d de Cohen), Cronbach, groupes, vagues, verbatims, quick wins.
-- **Rapports** : rapport technique et synthèse (PDF ou Markdown).
-- **RGPD** : contrôle réseau, droit à l'effacement, export chiffré AES-GCM.
+## Contenu
+- **Accueil** : parcours élève (questionnaire en étapes, code anonyme, premier pas, rappel .ics) et espace intervenant (QR, scan caméra, suivi).
+- **Atelier Live** : carte des 6 domaines, simulateur de charge mentale, quiz, mode projection.
+- **Analyses** : import glisser-déposer avec association de colonnes, nettoyage, appariement T0/T1/T2, Student, Wilcoxon, Welch, Mann-Whitney, d de Cohen, Cronbach, graphiques, verbatims.
+- **Rapports** : rapport technique et synthèse (PDF/Markdown).
+- **RGPD** : contrôle réseau, clé de projet, effacement par code, purge, export chiffré AES-GCM, notice d'information.
 
-## RGPD (important)
-Les codes sont hachés (SHA-256) : c'est de la pseudonymisation, pas une anonymisation. Faites valider par un DPO, informez les familles, et obtenez l'accord des responsables légaux pour les moins de 15 ans. Le fichier `data/responses.jsonl` est ignoré par git : ne le publiez jamais.
+## Sécurité du serveur local
+- Les réponses ne s'envoient qu'avec le PIN affiché dans la fenêtre du serveur (inclus dans le QR code).
+- La lecture, l'effacement et la clé ne sont accessibles que depuis l'ordinateur de l'intervenant.
+- Les codes sont hachés en SHA-256 avec une clé secrète de projet (sel).
 
-## Limites connues
-Les p-values de Wilcoxon et Mann-Whitney utilisent l'approximation normale (fiable pour n d'environ 15 ou plus). Le mappage de colonnes pour les exports Google Forms/Tally est automatique mais simple : vérifiez le résultat. Code non audité : testez avant usage réel.
+## RGPD et limites
+Le traitement est pseudonymisé, pas anonymisé. Faites valider la notice (onglet RGPD) par un DPO. Les p-values de Wilcoxon et Mann-Whitney utilisent l'approximation normale (fiable pour n d'environ 15 ou plus), sans correction pour tests multiples. Code non audité : testez avant usage réel.
 
 Licence MIT.

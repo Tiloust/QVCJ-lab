@@ -1,4 +1,5 @@
 data/responses.jsonl
+data/salt.txt
 *.enc
 .DS_Store
 tools/
