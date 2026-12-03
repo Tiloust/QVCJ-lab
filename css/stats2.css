@@ -1,0 +1,27 @@
+body.kiosk header #tabs{display:flex}
+body.kiosk #tabs button:nth-child(n+3){display:none}
+body.kiosk #analytics,body.kiosk #rapports,body.kiosk #rgpd,body.kiosk #formulaires{display:none !important}
+#stats2 h2{margin:1.8rem 0 .6rem}
+#stats2 .sub{color:var(--muted);margin:0 0 .8rem}
+.icards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.icard{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:1rem}
+.ihead{font-weight:700;font-size:1.05rem;margin-bottom:.4rem}
+.ivals{display:flex;align-items:baseline;gap:.5rem;font-size:2rem;font-weight:800}
+.ivals .v0{color:#94a3b8}.ivals .v1{color:var(--ac)}.ivals .arr{font-size:1.2rem;color:var(--muted)}
+.bar{height:8px;background:var(--bd);border-radius:99px;margin:.35rem 0;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px}
+.bar .b0{background:#94a3b8}.bar .b1{background:#2563eb}
+.chip{display:inline-block;padding:.2rem .7rem;border-radius:99px;font-weight:600;font-size:.9rem;margin-top:.4rem}
+.chip.up{background:rgba(16,185,129,.18);color:#059669}
+.chip.down{background:rgba(239,68,68,.18);color:#dc2626}
+.chip.flat{background:rgba(148,163,184,.25);color:var(--muted)}
+.chip.na{background:rgba(245,158,11,.18);color:#b45309}
+.legend2{display:flex;gap:1rem;color:var(--muted);font-size:.85rem;margin:.2rem 0 .8rem}
+.legend2 span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:.35rem;background:currentColor}
+.chart2{position:relative;height:360px;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:.8rem;margin:.8rem 0}
+.pills{display:flex;flex-wrap:wrap;gap:.5rem;margin:.4rem 0}
+.pill{background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:.3rem .8rem}
+.quote{border-left:4px solid var(--ac);padding:.3rem .8rem;margin:.5rem 0;color:var(--fg)}
+#stats2 table{width:100%}
+details.tech{margin-top:2rem;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:.8rem 1rem}
+details.tech summary{cursor:pointer;font-weight:600}
